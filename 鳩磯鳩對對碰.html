@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鳥語對對碰</title>
+<style>
+body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#e8f3e4;color:#234;text-align:center}
+h1{margin:14px 0 6px;color:#2e6b3a}
+.panel{background:#fff;border-radius:12px;margin:8px auto;padding:10px;max-width:900px;box-shadow:0 2px 6px #0002}
+button{font-size:16px;padding:8px 16px;margin:4px;border:2px solid #2e6b3a;border-radius:8px;background:#fff;color:#2e6b3a;cursor:pointer}
+button.on{background:#2e6b3a;color:#fff}
+#start{background:#e67e22;border-color:#e67e22;color:#fff;font-weight:bold}
+#players{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.pl{padding:6px 14px;border-radius:10px;background:#eee;border:3px solid transparent;min-width:80px}
+.pl.act{border-color:#e67e22;background:#fff3e0;font-weight:bold}
+#board{display:grid;gap:10px;max-width:900px;margin:10px auto;padding:0 10px}
+.card{perspective:600px;aspect-ratio:3/4;cursor:pointer}
+.in{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.card.flip .in{transform:rotateY(180deg)}
+.f,.b{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 2px 5px #0003}
+.b{background:repeating-linear-gradient(45deg,#3f8f55,#3f8f55 10px,#4aa163 10px,#4aa163 20px);font-size:34px;color:#fff}
+.f{background:#fff;transform:rotateY(180deg);border:2px solid #cde}
+.f img{width:100%;height:100%;object-fit:cover}
+.f .nm{font-size:clamp(16px,3vw,26px);font-weight:bold;color:#2e6b3a;padding:4px}
+.f .err{font-size:13px;color:#c0392b}
+.card.done{opacity:.3;pointer-events:none}
+.cap{position:absolute;bottom:0;left:0;right:0;background:#000a;color:#fff;font-size:13px;padding:2px;display:none}
+#timer{font-size:28px;font-weight:bold;color:#2e6b3a}#timer.low{color:#c0392b}
+#stamp{display:none;position:fixed;inset:0;z-index:9;background:#0005;align-items:center;justify-content:center;pointer-events:auto}
+#stamp span{font-size:min(22vw,150px);font-weight:900;color:#d01010;border:14px solid #d01010;border-radius:18px;padding:10px 40px;transform:rotate(-12deg);background:#fffd;letter-spacing:8px;box-shadow:0 0 20px #0008;animation:pop .5s}
+@keyframes pop{from{transform:rotate(-12deg) scale(3);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+#msg{min-height:24px;font-weight:bold}
+</style></head><body>
+<h1>🐦 鳥語對對碰</h1>
+<div class="panel">
+ <div>鳥類來源：<button id="s0" class="on">樣區內</button><button id="s1">樣區外</button></div>
+ <div>模式：<button class="md on" data-m="1">單人（1 分 30 秒）</button><button class="md" data-m="4">四人輪流</button></div>
+ <div>對數：<button class="np" data-n="4">4 對</button><button class="np on" data-n="8">8 對</button><button class="np" data-n="12">12 對</button></div>
+ <button id="start">開始遊戲</button>
+</div>
+<div class="panel" id="players"></div>
+<div id="timer"></div>
+<div id="msg"></div>
+<div id="stamp"><span>時間到</span></div>
+<div id="board"></div>
+<script>
+const IN="台灣山鷓鴣、竹雞、灰林鴿、小雨燕、五色鳥、小啄木、綠啄木、灰喉山椒鳥、綠畫眉、朱鸝、小卷尾、黑枕藍鶲、樹鵲、巨嘴鴉、赤腹山雀、黃山雀、東方毛腳燕、紅嘴黑鵯、冠羽畫眉、白耳畫眉、黃胸藪眉、白氏地鶇、黃腹琉璃、紫嘯鶇、白尾鴝、黃胸青鶲、鉛色水鶇、綠啄花、紅胸啄花、灰鶺鴒、棕沙燕、小剪尾".split("、");
+const OUT="珠頸斑鳩、紅冠水雞、白腹秧雞、田鷸、磯鷸、白腰草鷸、夜鷺、小白鷺、黃頭鷺、東方蜂鷹、大冠鷲、大卷尾、紅尾伯勞、小雲雀、斑紋鷦鶯、褐頭鷦鶯、洋燕、家燕、烏頭翁、白尾八哥、藍磯鶇、斑文鳥、白腰文鳥、白頭文鳥、麻雀、灰鶺鴒、東方黃鶺鴒、白鶺鴒、大花鷚、赤喉鷚".split("、");
+const ALIAS={"台灣山鷓鴣":["臺灣山鷓鴣"],"小雨燕":["小白腰雨燕","家雨燕"],"五色鳥":["臺灣擬啄木","五色鳥"],"小啄木":["小啄木","姬啄木"],"樹鵲":["樹鵲","灰樹鵲"],"巨嘴鴉":["大嘴烏鴉"],"黃山雀":["黃山雀"],"紅嘴黑鵯":["紅嘴黑鵯"],"冠羽畫眉":["冠羽畫眉"],"白氏地鶇":["白氏地鶇","虎斑地鶇"],"黃腹琉璃":["黃腹琉璃","黃腹琉璃鳥"],"紫嘯鶇":["紫嘯鶇","臺灣紫嘯鶇"],"黃胸青鶲":["黃胸青鶲"],"小剪尾":["小剪尾","臺灣小剪尾"],"田鷸":["扇尾沙錐","田鷸"],"磯鷸":["磯鷸"],"白腰草鷸":["白腰草鷸"],"小雲雀":["小雲雀"],"洋燕":["洋燕","家燕"],"烏頭翁":["烏頭翁"],"藍磯鶇":["藍磯鶇"],"麻雀":["麻雀","樹麻雀"],"大花鷚":["大花鷚","樹鷚"],"赤喉鷚":["赤喉鷚"],"綠啄花":["綠啄花","綠啄花鳥"],"紅胸啄花":["紅胸啄花","紅胸啄花鳥"],"白尾八哥":["白尾八哥"]};
+let mode=1,tmr=null,tl=0,over=false,photoIdx={},src=IN,np=8,cache={},players=4,scores,cur,first,second,lock,left;
+const $=id=>document.getElementById(id);
+function setSrc(i){src=i?OUT:IN;$("s0").classList.toggle("on",!i);$("s1").classList.toggle("on",!!i)}
+$("s0").onclick=()=>setSrc(0);$("s1").onclick=()=>setSrc(1);
+document.querySelectorAll(".np").forEach(b=>b.onclick=()=>{np=+b.dataset.n;document.querySelectorAll(".np").forEach(x=>x.classList.toggle("on",x==b))});
+document.querySelectorAll(".md").forEach(b=>b.onclick=()=>{mode=+b.dataset.m;document.querySelectorAll(".md").forEach(x=>x.classList.toggle("on",x==b))});
+const key=u=>u.includes("/thumb/")?u.split("/").slice(-2)[0]:u.split("/").pop();
+async function apiList(t){try{const r=await fetch("https://zh.wikipedia.org/w/api.php?format=json&origin=*&action=query&generator=images&gimlimit=40&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&redirects=1&titles="+encodeURIComponent(t));const j=await r.json();return Object.values((j.query||{}).pages||{}).map(p=>p.imageinfo&&p.imageinfo[0]).filter(i=>i&&i.mime=="image/jpeg").map(i=>i.thumburl||i.url)}catch(e){return[]}}
+async function api(q){try{const r=await fetch("https://zh.wikipedia.org/w/api.php?format=json&origin=*&action=query&prop=pageimages&piprop=thumbnail&pithumbsize=500&redirects=1&"+q);const j=await r.json();const ps=Object.values((j.query||{}).pages||{});const p=ps.sort((a,b)=>(a.index||0)-(b.index||0)).find(p=>p.thumbnail);return p?p.thumbnail.source:null}catch(e){return null}}
+async function findImg(n){if(n in cache)return cache[n];let u=null,ts=[n,...(ALIAS[n]||[])];
+ for(const t of [n,...(ALIAS[n]||[])]){u=await api("titles="+encodeURIComponent(t));if(u)break}
+ if(!u)u=await api("generator=search&gsrlimit=5&gsrsearch="+encodeURIComponent(n+" 鳥"));
+ let list=[];if(u)list.push(u);
+ for(const t of ts){const l=await apiList(t);if(l.length){list.push(...l);break}}
+ const seen=new Set(),out=[];for(const x of list){const k=key(x);if(!seen.has(k)){seen.add(k);out.push(x)}if(out.length==3)break}
+ return cache[n]=out}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function renderPl(){$("players").innerHTML=scores.slice(0,mode==1?1:4).map((s,i)=>`<div class="pl ${i==cur?"act":""}">${mode==1?"得分":"玩家"+(i+1)}<br>${s} 分</div>`).join("")}
+$("start").onclick=async()=>{
+ const names=shuffle([...new Set(src)]).slice(0,np);
+ clearInterval(tmr);over=false;$("stamp").style.display="none";$("timer").textContent="";$("timer").className="";scores=[0,0,0,0];cur=0;first=second=null;lock=true;left=np;renderPl();
+ $("msg").textContent="載入鳥類照片中…";$("board").innerHTML="";
+ const urls=await Promise.all(names.map(findImg));
+ const cards=[];names.forEach((n,i)=>{const l=urls[i]||[];const k=photoIdx[n]=((photoIdx[n]??-1)+1);cards.push({n,t:"p",l,k},{n,t:"n"})});
+ shuffle(cards);
+ const cols=np==12?6:4;$("board").style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ cards.forEach(c=>{const d=document.createElement("div");d.className="card";
+  d.innerHTML=`<div class="in"><div class="b">🐦</div><div class="f"></div></div>`;
+  const f=d.querySelector(".f");
+  if(c.t=="n")f.innerHTML=`<div class="nm">${c.n}</div>`;
+  else{const fail=()=>{f.innerHTML=`<div class="nm">${c.n}</div><div class="err">照片載入失敗</div>`};
+   if(!c.l.length)fail();else{let tries=0;const im=new Image();im.referrerPolicy="no-referrer";im.alt=c.n;im.onerror=()=>{if(++tries<c.l.length)im.src=c.l[(c.k+tries)%c.l.length];else{im.remove();fail()}};im.src=c.l[c.k%c.l.length];f.appendChild(im)}}
+  d.onclick=()=>pick(d,c);$("board").appendChild(d)});
+ lock=false;$("msg").textContent=mode==1?"單人挑戰開始！90 秒內完成配對":"輪到玩家1，請翻牌！";
+ if(mode==1){tl=90;tick();tmr=setInterval(()=>{tl--;tick();if(tl<=0)timeUp()},1000)}
+};
+function tick(){const m=Math.floor(tl/60),s=tl%60;$("timer").textContent="⏱ "+m+":"+String(s).padStart(2,"0");$("timer").className=tl<=30?"low":""}
+function timeUp(){clearInterval(tmr);over=true;lock=true;$("stamp").style.display="flex";$("msg").textContent=`時間到！你配對了 ${scores[0]} / ${np} 對（按「開始遊戲」重玩）`}
+$("stamp").onclick=()=>{};
+function pick(d,c){if(over||lock||d.classList.contains("flip"))return;d.classList.add("flip");
+ if(!first){first={d,c};return}
+ second={d,c};lock=true;
+ if(first.c.n==c.n&&first.c.t!=c.t){setTimeout(()=>{first.d.classList.add("done");d.classList.add("done");scores[cur]++;renderPl();left--;first=second=null;lock=false;
+  $("msg").textContent=`配對成功：${c.n}！玩家${cur+1}再翻一次`;
+  if(!left&&mode==1){clearInterval(tmr);$("msg").textContent=`完成！用時 ${90-tl} 秒（剩 ${tl} 秒）`}else if(!left){const m=Math.max(...scores);$("msg").textContent="遊戲結束！勝者："+scores.map((s,i)=>s==m?"玩家"+(i+1):"").filter(x=>x).join("、")+`（${m} 分）`}},600)}
+ else setTimeout(()=>{first.d.classList.remove("flip");d.classList.remove("flip");first=second=null;if(mode==4)cur=(cur+1)%4;renderPl();lock=false;$("msg").textContent=mode==1?"配對失敗，再試一次":`配對失敗，輪到玩家${cur+1}`},1000);
+}
+scores=[0,0,0,0];cur=-1;renderPl();
+</script></body></html>
